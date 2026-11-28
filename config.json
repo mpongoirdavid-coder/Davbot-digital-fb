@@ -4,8 +4,8 @@
   "ADMINS": [
     ""
   ],
-  "BOTNAME": "BOTNAME",
-  "PREFIX": "/",
+  "BOTNAME": "DAVBOT V3",
+  "PREFIX": "+",
   "THEME_SETUP": {
     "THEME": "Fiery",
     "ADMIN": "Your Name",
