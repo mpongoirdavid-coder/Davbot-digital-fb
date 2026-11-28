@@ -2,7 +2,7 @@ const axios = require("axios");
 
 module.exports = function (event) {
   return function sendMessage(text, senderID) {
-    const recipientID = senderID || event.senderID;
+    const recipientID = senderID || (event.sender && event.sender.id);
 
     // Function to split the message into chunks
     function splitMessage(text) {
@@ -30,23 +30,20 @@ module.exports = function (event) {
 
     const messages = splitMessage(text);
 
-    // Process each message chunk
-    const sendPromises = messages.map(message => {
-      const form = {
-        recipient: { id: recipientID },
-        message: { text: message },
-        messaging_type: "RESPONSE",
-      };
-
-      return Graph(form);
-    });
-
-    // Return a single promise that resolves when all messages are sent
-    return Promise.all(sendPromises)
-      .then(results => results)
-      .catch(err => {
-        throw err;
-      });
+    // Envoi séquentiel pour conserver l'ordre des morceaux
+    return (async () => {
+      const results = [];
+      for (const message of messages) {
+        results.push(
+          await Graph({
+            recipient: { id: recipientID },
+            message: { text: message },
+            messaging_type: "RESPONSE",
+          })
+        );
+      }
+      return results;
+    })();
   };
 
   function Graph(form) {
