@@ -17,7 +17,7 @@ module.exports.config = {
 };
 
 const ICONS = { INFO: "ℹ️", AI: "🤖", UTILITY: "🔧", FUN: "🎉", ADMIN: "⚙️", MEDIA: "🎬", GAME: "🎮", ECONOMY: "💰" };
-const ORDER = ["INFO", "AI", "UTILITY", "FUN", "ADMIN"];
+const ORDER = ["INFO", "AI", "UTILITY", "FUN", "GAME", "ECONOMY", "ADMIN"];
 const LINE = "─────────────────────";
 
 function loadCommands(isAdmin) {
