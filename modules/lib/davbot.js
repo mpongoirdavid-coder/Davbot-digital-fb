@@ -3,11 +3,16 @@ const axios = require("axios");
 const fmt = require("./format");
 const db = require("./db");
 const { getReplied } = require("./graph");
+const { notifyOwners } = require("./notify");
 
 // ====== CONFIGURATION ======
-const API_URL = "https://davbot.pages.dev/api/intelligence-artificielle/ask";
-const KNOWLEDGE = "Tu t'appelles Davbot, un assistant IA qui répond aux messages sur Messenger.";
+const API_URL = "https://davbot-digital.pages.dev/api/intelligence-artificielle/ask";
+const BOT_NAME = "Davbot digital";
+const CREATOR = "Ir David Mpongo";
+const STYLE = ["direct"];
+const KNOWLEDGE = `Tu t'appelles ${BOT_NAME}, un assistant IA créé par ${CREATOR}, qui répond aux messages sur Messenger.`;
 const RULES = "Réponds clairement et poliment, dans la langue de l'utilisateur (français par défaut). Reste concis. N'utilise pas de tableaux.";
+const ERROR_ALERT_COOLDOWN = 5 * 60 * 1000; // au plus une alerte d'erreur IA toutes les 5 min au propriétaire
 const MAX_HISTORY = 10; // messages gardés en mémoire par utilisateur
 const HISTORY_TTL = 30 * 60 * 1000; // mémoire oubliée après 30 min d'inactivité
 const SHOW_HEADER = true; // en-tête "🤖 Davbot" devant chaque réponse
@@ -33,6 +38,15 @@ function saveHistory(id, user, assistant) {
 }
 
 const reset = (id) => histories.delete(id);
+
+let lastErrorAlert = 0;
+// Prévient le propriétaire d'une erreur de l'IA (au plus une alerte toutes les 5 min)
+function alertOwnerOnError(error, name, id) {
+  if (Date.now() - lastErrorAlert < ERROR_ALERT_COOLDOWN) return;
+  lastErrorAlert = Date.now();
+  const cause = error.status ? `code ${error.status}` : String(error.message || JSON.stringify(error)).slice(0, 200);
+  notifyOwners(`Erreur de l'IA pour ${name || "un utilisateur"} (ID ${id}) : ${cause}`);
+}
 
 function extractText(data) {
   if (data == null) return null;
@@ -61,6 +75,9 @@ function findImageUrl(event) {
 async function ask({ userId, message, imageUrl, name }) {
   const payload = {
     message,
+    botName: BOT_NAME,
+    creator: CREATOR,
+    style: STYLE,
     knowledge: name ? `${KNOWLEDGE} L'utilisateur s'appelle ${name}.` : KNOWLEDGE,
     rules: RULES,
     history: getHistory(userId),
@@ -112,12 +129,13 @@ async function respond(event, rawText) {
 
   api.sendTypingIndicator(true, id).catch(() => {});
 
+  const name = db.get(id) && db.get(id).name;
   try {
-    const name = db.get(id) && db.get(id).name;
     const answer = await ask({ userId: id, message, imageUrl, name });
     const body = fmt.cleanAI(answer);
     await fmt.send(id, SHOW_HEADER ? `🤖 ${fmt.bold("Davbot")}\n━━━━━━━━━━\n${body}` : body);
   } catch (error) {
+    alertOwnerOnError(error, name, id);
     if (error.status) {
       return api.sendMessage(`⚠️ L'IA n'a pas pu répondre (code ${error.status}). Réessaie dans un instant.`, id);
     }
